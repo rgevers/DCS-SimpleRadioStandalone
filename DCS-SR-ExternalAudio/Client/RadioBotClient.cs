@@ -15,6 +15,7 @@ using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.EventMessages;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Models.Player;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Client;
 using Ciribob.DCS.SimpleRadio.Standalone.Common.Network.Singletons;
+using Ciribob.DCS.SimpleRadio.Standalone.Common.Settings;
 using Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Audio;
 using NLog;
 using LogManager = NLog.LogManager;
@@ -108,6 +109,10 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
         for (var i = 0; i < encryptionBytes.Length; i++) encryptionBytes[i] = 0;
 
         endPoint = new IPEndPoint(IPAddress.Loopback, opts.Port);
+
+        //the shared TCP handler disconnects clients that haven't transmitted
+        //for IdleTimeOut seconds - a listener spends most of its life idle
+        GlobalSettingsStore.Instance.SetClientSetting(GlobalSettingsKeys.IdleTimeOut, int.MaxValue);
 
         elevenLabs = new ElevenLabsAPI(opts.ElevenLabsKey);
 
