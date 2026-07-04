@@ -76,6 +76,18 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Client
                 Required = true)]
             public string TextFile { get; set; }
 
+            [Option("listen",
+                SetName = "listen",
+                HelpText = "Radio bot mode - stay connected, transcribe incoming transmissions to botDir/stt-out/transcripts.jsonl (ElevenLabs STT) and transmit any text dropped into botDir/tts-in (ElevenLabs TTS). Requires --elevenLabsKey",
+                Required = true)]
+            public bool Listen { get; set; }
+
+            [Option("botDir",
+                HelpText = "Radio bot working directory - stt-out and tts-in folders are created inside it",
+                Required = false,
+                Default = "RadioBot")]
+            public string BotDir { get; set; }
+
             [Option('f', "freqs",
                 HelpText = "Frequency in MHz comma separated - 251.0,252.0 or just 252.0 ",
                 Required = true)]
@@ -159,6 +171,11 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Client
                 HelpText = "Use your Azure AI Speech key and region, separated by semicolon",
                 Required = false)]
             public string AzureCredentials { get; set; }
+
+            [Option('E', "elevenLabsKey",
+                HelpText = "ElevenLabs API key for TTS (and STT in --listen mode) - falls back to the ELEVENLABS_API_KEY environment variable. With ElevenLabs, --voice is the Voice ID from the ElevenLabs voice library",
+                Required = false)]
+            public string ElevenLabsKey { get; set; }
 
             [Option('L', "latitude",
                 HelpText = "Latitude of transmission",
@@ -246,8 +263,29 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Client
                 Console.WriteLine("QUITTING!");
             }
 
-            ExternalAudioClient client = new ExternalAudioClient(freqDouble.ToArray(), modulation.ToArray(), opts);
-            await client.StartAsync();
+            //keep the key off the command line if preferred
+            if (string.IsNullOrEmpty(opts.ElevenLabsKey))
+            {
+                opts.ElevenLabsKey = Environment.GetEnvironmentVariable("ELEVENLABS_API_KEY");
+            }
+
+            if (opts.Listen)
+            {
+                if (string.IsNullOrEmpty(opts.ElevenLabsKey))
+                {
+                    Console.WriteLine("--listen requires an ElevenLabs API key - use --elevenLabsKey or set ELEVENLABS_API_KEY");
+                    Console.WriteLine("QUITTING!");
+                    return;
+                }
+
+                RadioBotClient bot = new RadioBotClient(freqDouble.ToArray(), modulation.ToArray(), opts);
+                await bot.StartAsync();
+            }
+            else
+            {
+                ExternalAudioClient client = new ExternalAudioClient(freqDouble.ToArray(), modulation.ToArray(), opts);
+                await client.StartAsync();
+            }
         }
 
         private static async Task HandleParseErrorAsync(IEnumerable errs)
@@ -258,6 +296,8 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Client
             Console.WriteLine("Example:\n --file=\"C:\\FULL\\PATH\\TO\\File.mp3\" --freqs=251.0 --modulations=AM --coalition=1 --port=5002 --name=\"ciribob-robot\" --volume=0.5 --latitude=50.82653 --longitude=-0.15210 --altitude=20");
             Console.WriteLine("Example:\n --text=\"I want this read out over this frequency - hello world! \" --freqs=251.0 --modulations=AM --coalition=1 --port=5002 --name=\"ciribob-robot\" --volume=0.5");
             Console.WriteLine("Example:\n --text=\"I want this read out over TWO frequencies - hello world! \" --freqs=251.0,252.0 --modulations=AM,AM --coalition=1 --port=5002 --name=\"ciribob-robot\" --volume=0.5");
+            Console.WriteLine("Example:\n --text=\"ElevenLabs voice - hello world! \" --freqs=251.0 --modulations=AM --coalition=1 --elevenLabsKey=\"xxxxxxxx\" --voice=\"21m00Tcm4TlvDq8ikWAM\"");
+            Console.WriteLine("Example (radio bot - transcribes to RadioBot\\stt-out, speaks files dropped in RadioBot\\tts-in):\n --listen --freqs=251.0 --modulations=AM --coalition=1 --name=\"AI-ATC\" --elevenLabsKey=\"xxxxxxxx\" --botDir=\"RadioBot\"");
 
             Console.WriteLine("");
             Console.WriteLine("Currently compatible voices on this system: \n");

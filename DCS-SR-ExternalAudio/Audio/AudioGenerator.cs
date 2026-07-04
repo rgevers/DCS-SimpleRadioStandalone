@@ -160,6 +160,26 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Audio
             return new byte[0];
         }
 
+        private byte[] ElevenLabsTTS(string msg)
+        {
+            try
+            {
+                var api = new ElevenLabsAPI(opts.ElevenLabsKey);
+
+                //for ElevenLabs the --voice option is the Voice ID from the voice library
+                var bytes = api.TextToSpeechAsync(msg, opts.Voice, INPUT_SAMPLE_RATE).GetAwaiter().GetResult();
+
+                Logger.Info($"Success with ElevenLabs TTS - read {bytes.Length} bytes");
+
+                return bytes;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, $"Error with ElevenLabs Text to Speech: {ex.Message}");
+            }
+            return new byte[0];
+        }
+
         private async Task<byte[]> AzureTTS(string msg)
         {
             try
@@ -340,7 +360,11 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Audio
                     msg = File.ReadAllText(opts.TextFile);
                 }
 
-                if (!string.IsNullOrEmpty(opts.GoogleCredentials))
+                if (!string.IsNullOrEmpty(opts.ElevenLabsKey))
+                {
+                    resampledBytes = ElevenLabsTTS(msg);
+                }
+                else if (!string.IsNullOrEmpty(opts.GoogleCredentials))
                 {
                     resampledBytes = GoogleTTS(msg);
                 }
