@@ -167,7 +167,8 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Audio
                 var api = new ElevenLabsAPI(opts.ElevenLabsKey);
 
                 //for ElevenLabs the --voice option is the Voice ID from the voice library
-                var bytes = api.TextToSpeechAsync(msg, opts.Voice, INPUT_SAMPLE_RATE).GetAwaiter().GetResult();
+                var bytes = api.TextToSpeechAsync(msg, opts.Voice, INPUT_SAMPLE_RATE, opts.ElevenLabsSpeed)
+                    .GetAwaiter().GetResult();
 
                 Logger.Info($"Success with ElevenLabs TTS - read {bytes.Length} bytes");
 

@@ -31,7 +31,7 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Audio
             this.apiKey = apiKey;
         }
 
-        public async Task<byte[]> TextToSpeechAsync(string msg, string voiceId, int sampleRate)
+        public async Task<byte[]> TextToSpeechAsync(string msg, string voiceId, int sampleRate, double speed = 1.0)
         {
             if (string.IsNullOrEmpty(voiceId))
             {
@@ -40,10 +40,14 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Audio
 
             var url = $"https://api.elevenlabs.io/v1/text-to-speech/{voiceId}?output_format=pcm_{sampleRate}";
 
+            //ElevenLabs accepts 0.7 - 1.2
+            speed = Math.Clamp(speed, 0.7, 1.2);
+
             var body = JsonSerializer.Serialize(new
             {
                 text = msg,
-                model_id = DEFAULT_TTS_MODEL
+                model_id = DEFAULT_TTS_MODEL,
+                voice_settings = new { speed }
             });
 
             using (var request = new HttpRequestMessage(HttpMethod.Post, url))

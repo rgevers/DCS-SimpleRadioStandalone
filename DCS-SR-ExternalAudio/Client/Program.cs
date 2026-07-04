@@ -177,6 +177,11 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Client
                 Required = false)]
             public string ElevenLabsKey { get; set; }
 
+            [Option("elevenLabsSpeed",
+                HelpText = "ElevenLabs speech speed, 0.7 to 1.2 (1.0 = normal). Around 1.1 gives a brisker radio cadence",
+                Required = false, Default = 1.0)]
+            public double ElevenLabsSpeed { get; set; }
+
             [Option('L', "latitude",
                 HelpText = "Latitude of transmission",
                 Required = false, Default = 0.0)]
