@@ -56,13 +56,8 @@ One JSON object per completed transmission (a transmission ends after ~500 ms of
 silence; blips under 400 ms are ignored):
 
 ```json
-{"time":"2026-07-04T18:22:31.114Z","freqMhz":251.0,"modulation":"AM","from":"Viper 1-1","coalition":2,"unitId":16777472,"durationSec":4.2,"text":"Tower, Viper one one, ten miles east, inbound with information alpha."}
+{"time":"2026-07-04T18:22:31.114Z","freqMhz":251.0,"modulation":"AM","from":"Viper 1-1","coalition":2,"durationSec":4.2,"text":"Tower, Viper one one, ten miles east, inbound with information alpha."}
 ```
-
-`unitId` is the DCS unit the sender is transmitting from (`0` if SRS has no unit
-for the client). It lets a consumer tie a transmission to a specific aircraft
-even when the pilot's name is blank, duplicated, or edited — a name is a
-convenience label, `unitId` is the reliable key.
 
 ### TTS input — `[botDir]/tts-in/`
 
@@ -72,8 +67,12 @@ Drop a file; it is spoken on the radio and moved to `tts-in/processed/`:
 - `anything.json` — optional overrides:
 
 ```json
-{"text":"Viper one one, Tower, report initial.","freq":251.0,"modulation":"AM","voice":"pNInz6obpgDQGcFmaJgB"}
+{"text":"Viper one one, Tower, report initial.","freq":251.0,"modulation":"AM","voice":"pNInz6obpgDQGcFmaJgB","speed":1.0}
 ```
+
+`voice` and `speed` (ElevenLabs speech rate, 0.7-1.2) are per-reply overrides;
+each falls back to the `--voice` / `--elevenLabsSpeed` default when omitted, so a
+caller can give each persona its own voice and rate.
 
 Replies are transmitted one at a time (never talking over ourselves), while listening
 continues concurrently.

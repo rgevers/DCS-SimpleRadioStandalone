@@ -82,7 +82,6 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
         public Modulation Modulation;
         public string SenderName = "Unknown";
         public int SenderCoalition;
-        public uint SenderUnitId;
         public bool AllowRecord;
         public bool ConsentChecked;
         public bool Finalized;
@@ -94,6 +93,9 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
         public double? Freq { get; set; }
         public string Modulation { get; set; }
         public string Voice { get; set; }
+        // Per-reply ElevenLabs speech speed (0.7-1.2). Lets a caller set a
+        // different rate per persona; falls back to the --elevenLabsSpeed default.
+        public double? Speed { get; set; }
     }
 
     public RadioBotClient(double[] freq, Modulation[] modulation, Program.Options opts)
@@ -258,11 +260,6 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
                                 tx.AllowRecord = sender.AllowRecord;
                                 tx.SenderName = sender.Name;
                                 tx.SenderCoalition = sender.Coalition;
-                                // The DCS unit the sender is transmitting from. This is the
-                                // authoritative link to the aircraft in the mission export -
-                                // unlike the name, it survives dynamic spawns (blank callsign),
-                                // duplicate player names, and SRS/DCS name mismatches. 0 = none.
-                                tx.SenderUnitId = sender.RadioInfo?.unitId ?? 0;
                             }
 
                             if (!tx.AllowRecord)
@@ -339,7 +336,6 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
                 modulation = tx.Modulation.ToString(),
                 from = tx.SenderName,
                 coalition = tx.SenderCoalition,
-                unitId = tx.SenderUnitId,
                 durationSec = Math.Round(duration.TotalSeconds, 1),
                 text
             });
@@ -446,8 +442,10 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
             //AudioGenerator reads the text + voice from the shared options - transmitLock
             //means only one transmission mutates them at a time
             var previousVoice = opts.Voice;
+            var previousSpeed = opts.ElevenLabsSpeed;
             opts.Text = reply.Text;
             if (!string.IsNullOrEmpty(reply.Voice)) opts.Voice = reply.Voice;
+            if (reply.Speed.HasValue) opts.ElevenLabsSpeed = reply.Speed.Value;
 
             List<byte[]> opusBytes;
             try
@@ -457,6 +455,7 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
             finally
             {
                 opts.Voice = previousVoice;
+                opts.ElevenLabsSpeed = previousSpeed;
             }
 
             if (opusBytes.Count == 0)
