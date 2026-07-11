@@ -56,8 +56,13 @@ One JSON object per completed transmission (a transmission ends after ~500 ms of
 silence; blips under 400 ms are ignored):
 
 ```json
-{"time":"2026-07-04T18:22:31.114Z","freqMhz":251.0,"modulation":"AM","from":"Viper 1-1","coalition":2,"durationSec":4.2,"text":"Tower, Viper one one, ten miles east, inbound with information alpha."}
+{"time":"2026-07-04T18:22:31.114Z","freqMhz":251.0,"modulation":"AM","from":"Viper 1-1","coalition":2,"unitId":16777472,"durationSec":4.2,"text":"Tower, Viper one one, ten miles east, inbound with information alpha."}
 ```
+
+`unitId` is the DCS unit the sender is transmitting from (`0` if SRS has no unit
+for the client). It lets a consumer tie a transmission to a specific aircraft
+even when the pilot's name is blank, duplicated, or edited — a name is a
+convenience label, `unitId` is the reliable key.
 
 ### TTS input — `[botDir]/tts-in/`
 

@@ -82,6 +82,7 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
         public Modulation Modulation;
         public string SenderName = "Unknown";
         public int SenderCoalition;
+        public uint SenderUnitId;
         public bool AllowRecord;
         public bool ConsentChecked;
         public bool Finalized;
@@ -257,6 +258,11 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
                                 tx.AllowRecord = sender.AllowRecord;
                                 tx.SenderName = sender.Name;
                                 tx.SenderCoalition = sender.Coalition;
+                                // The DCS unit the sender is transmitting from. This is the
+                                // authoritative link to the aircraft in the mission export -
+                                // unlike the name, it survives dynamic spawns (blank callsign),
+                                // duplicate player names, and SRS/DCS name mismatches. 0 = none.
+                                tx.SenderUnitId = sender.RadioInfo?.unitId ?? 0;
                             }
 
                             if (!tx.AllowRecord)
@@ -333,6 +339,7 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
                 modulation = tx.Modulation.ToString(),
                 from = tx.SenderName,
                 coalition = tx.SenderCoalition,
+                unitId = tx.SenderUnitId,
                 durationSec = Math.Round(duration.TotalSeconds, 1),
                 text
             });
