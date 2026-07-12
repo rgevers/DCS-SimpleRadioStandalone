@@ -58,6 +58,7 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
     private readonly ElevenLabsAPI elevenLabs;
 
     private readonly string sttOutFile;
+    private readonly string rosterOutFile;
     private readonly string ttsInDir;
     private readonly string ttsProcessedDir;
     private readonly object transcriptFileLock = new();
@@ -123,6 +124,7 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
         ttsInDir = Path.Combine(botDir, "tts-in");
         ttsProcessedDir = Path.Combine(ttsInDir, "processed");
         sttOutFile = Path.Combine(sttOutDir, "transcripts.jsonl");
+        rosterOutFile = Path.Combine(sttOutDir, "roster.json");
 
         Directory.CreateDirectory(sttOutDir);
         Directory.CreateDirectory(ttsInDir);
@@ -208,7 +210,97 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
             _ = Task.Run(ReceiveLoop);
             _ = Task.Run(FinalizeLoopAsync);
             _ = Task.Run(WatchRepliesLoopAsync);
+            if (opts.EmitRoster)
+                _ = Task.Run(EmitRosterLoopAsync);
         }
+    }
+
+    /// <summary>
+    ///     Periodically publish which connected clients are tuned to each covered
+    ///     frequency to [botDir]/stt-out/roster.json. This is the ONLY presence
+    ///     signal the companion bot gets: it counts listeners per frequency so it
+    ///     can suppress unprompted (proactive) calls on a net nobody is on, and
+    ///     resume once someone tunes in. It is an aggregate presence snapshot, not
+    ///     a per-transmission record - individual comms are managed bot-side.
+    ///
+    ///     Tuning is tested with the same CanHearTransmission the SRS client uses
+    ///     for its "tuned count", so 1 kHz tolerance, guard/secondary frequencies
+    ///     and disabled radios are handled identically. AllowRecord is reported but
+    ///     NOT required: a pilot who hasn't consented to recording still HEARS the
+    ///     bot, so they count as present. We never count our own client.
+    /// </summary>
+    private async Task EmitRosterLoopAsync()
+    {
+        var token = finished.Token;
+        var interval = TimeSpan.FromSeconds(Math.Max(1, opts.RosterInterval));
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                WriteRoster();
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed to write roster");
+            }
+
+            try
+            {
+                await Task.Delay(interval, token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    private void WriteRoster()
+    {
+        var freqs = new List<object>(freq.Length);
+        for (var i = 0; i < freq.Length; i++)
+        {
+            var listeners = new List<object>();
+            foreach (var client in ConnectedClientsSingleton.Instance.Values)
+            {
+                if (client == null || client.ClientGuid == Guid)
+                    continue; // never count ourselves
+
+                var receiving = client.RadioInfo?.CanHearTransmission(
+                    freq[i], modulation[i], 0, false, 0, new List<int>(),
+                    out _, out _);
+                if (receiving == null)
+                    continue; // this client has no radio tuned to freq[i]
+
+                listeners.Add(new
+                {
+                    guid = client.ClientGuid,
+                    name = client.Name,
+                    coalition = client.Coalition,
+                    unit = client.RadioInfo?.unit ?? "",
+                    allowRecord = client.AllowRecord
+                });
+            }
+
+            freqs.Add(new
+            {
+                freqMhz = freq[i] / 1000000d,
+                modulation = modulation[i].ToString(),
+                count = listeners.Count,
+                listeners
+            });
+        }
+
+        var record = JsonSerializer.Serialize(new
+        {
+            time = DateTime.UtcNow.ToString("o"),
+            freqs
+        });
+
+        // Write-then-rename so the bot never tails a half-written roster.
+        var tmp = rosterOutFile + ".tmp";
+        File.WriteAllText(tmp, record);
+        File.Move(tmp, rosterOutFile, true);
     }
 
     private void ReceiveLoop()

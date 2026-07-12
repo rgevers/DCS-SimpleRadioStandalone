@@ -59,6 +59,28 @@ silence; blips under 400 ms are ignored):
 {"time":"2026-07-04T18:22:31.114Z","freqMhz":251.0,"modulation":"AM","from":"Viper 1-1","coalition":2,"durationSec":4.2,"text":"Tower, Viper one one, ten miles east, inbound with information alpha."}
 ```
 
+### Presence roster — `[botDir]/stt-out/roster.json`
+
+Refreshed every `--rosterInterval` seconds (default 5; disable with `--emitRoster=false`),
+this is an aggregate snapshot of **which connected clients are tuned to each covered
+frequency** — the same thing the SRS client's "tuned count" shows. The companion bot uses
+it to stay off a net nobody is on: no listeners on a frequency means no unprompted
+(proactive) calls there, resuming the moment someone tunes in.
+
+```json
+{"time":"2026-07-04T18:22:30.006Z","freqs":[
+  {"freqMhz":251.0,"modulation":"AM","count":1,"listeners":[
+    {"guid":"aB3...","name":"Viper 1-1","coalition":2,"unit":"F-16C_50","allowRecord":true}]},
+  {"freqMhz":264.0,"modulation":"AM","count":0,"listeners":[]}
+]}
+```
+
+Tuning is tested with the same `CanHearTransmission` the SRS client uses, so 1 kHz
+tolerance, guard/secondary frequencies and disabled radios behave identically. The bot's
+own client is never listed. `allowRecord` is reported but **not** required to count as
+present — a pilot who hasn't opted into recording still *hears* the bot. Written
+atomically (temp-then-rename) so a reader never sees a half-written file.
+
 ### TTS input — `[botDir]/tts-in/`
 
 Drop a file; it is spoken on the radio and moved to `tts-in/processed/`:
