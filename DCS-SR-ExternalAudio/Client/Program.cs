@@ -88,6 +88,18 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Client
                 Default = "RadioBot")]
             public string BotDir { get; set; }
 
+            [Option("emitRoster",
+                HelpText = "Radio bot mode - periodically write botDir/stt-out/roster.json listing which connected clients are tuned to each covered frequency, so the companion bot can suppress proactive calls on a frequency nobody is on",
+                Required = false,
+                Default = true)]
+            public bool EmitRoster { get; set; }
+
+            [Option("rosterInterval",
+                HelpText = "Seconds between roster.json refreshes in --listen mode",
+                Required = false,
+                Default = 5)]
+            public int RosterInterval { get; set; }
+
             [Option('f', "freqs",
                 HelpText = "Frequency in MHz comma separated - 251.0,252.0 or just 252.0 ",
                 Required = true)]
