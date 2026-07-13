@@ -416,8 +416,20 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
     {
         try
         {
-            var wav = ElevenLabsAPI.PcmToWav(pcmBytes, pcmBytes.Length, AudioGenerator.INPUT_SAMPLE_RATE);
-            var text = await elevenLabs.SpeechToTextAsync(wav);
+            var sttOpts = new SttOptions
+            {
+                ModelId = opts.SttModel,
+                LanguageCode = opts.SttLanguage,
+                TagAudioEvents = opts.SttTagAudioEvents,
+                RawPcm16k = opts.SttRawPcm
+            };
+
+            //raw 16-bit/16 kHz/mono PCM goes up as-is; otherwise wrap it in a WAV header
+            var audio = sttOpts.RawPcm16k
+                ? pcmBytes
+                : ElevenLabsAPI.PcmToWav(pcmBytes, pcmBytes.Length, AudioGenerator.INPUT_SAMPLE_RATE);
+
+            var text = await elevenLabs.SpeechToTextAsync(audio, sttOpts);
 
             if (string.IsNullOrWhiteSpace(text)) return;
 
