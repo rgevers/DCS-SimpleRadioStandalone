@@ -58,17 +58,10 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Audio
         // piped into the transcript, so the bot turns it off.
         public bool TagAudioEvents = false;
 
-        // Keyterm prompting biases recognition toward these words/phrases
-        // (aviation phraseology + live callsigns). Scribe v2 only; ignored by the
-        // caller for other models. Null/empty sends none.
-        public IReadOnlyCollection<string> Keyterms;
-
         // When true the file part is raw 16-bit/16 kHz/mono/little-endian PCM with
         // no WAV header (file_format=pcm_s16le_16) - the lower-latency path, and
         // exactly what the listener already has in hand.
         public bool RawPcm16k = true;
-
-        public bool SupportsKeyterms => ModelId != null && ModelId.StartsWith("scribe_v2");
     }
 
     /// <summary>
@@ -82,7 +75,7 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Audio
 
         public static readonly string DEFAULT_VOICE_ID = "21m00Tcm4TlvDq8ikWAM"; //Rachel
         public static readonly string DEFAULT_TTS_MODEL = "eleven_flash_v2_5";
-        // Scribe v2 is the current model and unlocks keyterm prompting; v1 remains
+        // Scribe v2 is the current model (better accuracy); v1 remains
         // selectable via --sttModel.
         public static readonly string DEFAULT_STT_MODEL = "scribe_v2";
 
@@ -180,12 +173,6 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Audio
                     form.Add(new StringContent(opts.LanguageCode), "language_code");
 
                 form.Add(new StringContent(opts.TagAudioEvents ? "true" : "false"), "tag_audio_events");
-
-                //keyterms (Scribe v2) are sent as repeated form fields, one per term
-                if (opts.SupportsKeyterms && opts.Keyterms != null)
-                    foreach (var term in opts.Keyterms)
-                        if (!string.IsNullOrWhiteSpace(term))
-                            form.Add(new StringContent(term), "keyterms");
 
                 var fileContent = new ByteArrayContent(audioBytes);
                 if (opts.RawPcm16k)

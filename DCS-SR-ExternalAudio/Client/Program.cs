@@ -240,7 +240,7 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Client
             public string PronunciationDictionaryVersionId { get; set; }
 
             [Option("sttModel",
-                HelpText = "ElevenLabs STT (Scribe) model id for --listen. Default scribe_v2 (better, and required for --sttKeyterms). scribe_v1 also available",
+                HelpText = "ElevenLabs STT (Scribe) model id for --listen. Default scribe_v2 (better accuracy). scribe_v1 also available",
                 Required = false, Default = "scribe_v2")]
             public string SttModel { get; set; }
 
@@ -253,16 +253,6 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Client
                 HelpText = "Let Scribe tag non-speech sounds like (clicks)/(static) in transcripts. Off by default - on an AM net that is just keying noise",
                 Required = false, Default = false)]
             public bool SttTagAudioEvents { get; set; }
-
-            [Option("sttKeyterms",
-                HelpText = "Path to a newline-delimited keyterm lexicon (aviation phraseology, airfield/waypoint names) to bias --listen STT. Requires a scribe_v2 --sttModel. Empty = none",
-                Required = false, Default = "")]
-            public string SttKeyterms { get; set; }
-
-            [Option("sttRosterKeyterms",
-                HelpText = "Also bias --listen STT toward the callsigns/names of currently connected clients (from the roster). --sttRosterKeyterms=false disables. Requires a scribe_v2 --sttModel",
-                Required = false, Default = true)]
-            public bool SttRosterKeyterms { get; set; }
 
             [Option("sttRawPcm",
                 HelpText = "Send --listen audio to Scribe as raw pcm_s16le_16 (no WAV header) - lower latency. --sttRawPcm=false uploads a WAV instead",

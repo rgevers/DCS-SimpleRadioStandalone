@@ -108,17 +108,10 @@ overridable. The defaults below are what you get with no extra flags.
 
 | Flag | Default | Why |
 |------|---------|-----|
-| `--sttModel` | `scribe_v2` | Current Scribe model; **required** for keyterm prompting. `scribe_v1` still selectable. |
+| `--sttModel` | `scribe_v2` | Current Scribe model (better accuracy). `scribe_v1` still selectable. |
 | `--sttLanguage` | `en` | Pins the language. Auto-detect slips badly on short, clipped, noisy radio calls; pinning is the single biggest accuracy win. Empty re-enables auto-detect. |
 | `--sttTagAudioEvents` | `false` | Scribe otherwise injects `(clicks)`/`(radio static)` for keying and squelch noise straight into the transcript. |
-| `--sttKeyterms` | *(none)* | Path to a newline-delimited lexicon (aviation phraseology, airfield/waypoint names) biasing recognition. `#` comments and blank lines ignored. Needs a `scribe_v2` model. |
-| `--sttRosterKeyterms` | `true` | Also biases toward the callsigns/names of currently connected clients, so live callsigns transcribe correctly. `--sttRosterKeyterms=false` to disable. |
 | `--sttRawPcm` | `true` | Sends the transmission as raw `pcm_s16le_16` (no WAV header) — the documented lower-latency path, and exactly what the listener already holds. |
-
-Keyterms carry a 20% STT surcharge and, above 100 terms per request, a 20 s minimum
-billable duration — so the bot de-duplicates and caps the combined lexicon + live-callsign
-list at 100. A keyterm request that errors is retried once **without** keyterms, so a
-keyterm/model mismatch can never black out transcription.
 
 ### Text-to-speech
 
