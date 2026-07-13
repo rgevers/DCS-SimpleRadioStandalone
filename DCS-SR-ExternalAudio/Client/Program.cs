@@ -194,6 +194,81 @@ namespace Ciribob.DCS.SimpleRadio.Standalone.ExternalAudioClient.Client
                 Required = false, Default = 1.0)]
             public double ElevenLabsSpeed { get; set; }
 
+            [Option("elevenLabsModel",
+                HelpText = "ElevenLabs TTS model id. Default eleven_flash_v2_5 (low latency, supports --ttsLanguage). multilingual_v2 does NOT support language pinning",
+                Required = false, Default = "eleven_flash_v2_5")]
+            public string ElevenLabsModel { get; set; }
+
+            [Option("ttsLanguage",
+                HelpText = "ElevenLabs TTS language code (ISO-639-1, e.g. en) to force pronunciation/normalisation language. Empty = model auto-detect. Only honoured by flash/turbo v2.5 models",
+                Required = false, Default = "")]
+            public string TtsLanguage { get; set; }
+
+            [Option("ttsNormalization",
+                HelpText = "ElevenLabs text normalisation: auto | on | off. Use 'off' for ATC so spoken-form numbers (\"two seven\", \"niner\") are not turned into cardinals (\"twenty-seven\")",
+                Required = false, Default = "auto")]
+            public string TtsNormalization { get; set; }
+
+            [Option("ttsStability",
+                HelpText = "ElevenLabs voice stability 0.0-1.0. Higher is steadier/more monotone - good for a consistent controller voice (try 0.6)",
+                Required = false, Default = 0.5)]
+            public double TtsStability { get; set; }
+
+            [Option("ttsSimilarityBoost",
+                HelpText = "ElevenLabs voice similarity_boost 0.0-1.0",
+                Required = false, Default = 0.75)]
+            public double TtsSimilarityBoost { get; set; }
+
+            [Option("ttsStyle",
+                HelpText = "ElevenLabs voice style 0.0-1.0. Keep 0 for a flat radio delivery and lower latency",
+                Required = false, Default = 0.0)]
+            public double TtsStyle { get; set; }
+
+            [Option("ttsSpeakerBoost",
+                HelpText = "ElevenLabs use_speaker_boost. --ttsSpeakerBoost=false trims a little latency",
+                Required = false, Default = true)]
+            public bool TtsSpeakerBoost { get; set; }
+
+            [Option("pronunciationDictionaryId",
+                HelpText = "ElevenLabs pronunciation dictionary id (upload a .pls once) applied to TTS - fixes map place-names, aircraft types and phonetics. Empty = none",
+                Required = false, Default = "")]
+            public string PronunciationDictionaryId { get; set; }
+
+            [Option("pronunciationDictionaryVersionId",
+                HelpText = "Version id for --pronunciationDictionaryId (optional; latest if empty)",
+                Required = false, Default = "")]
+            public string PronunciationDictionaryVersionId { get; set; }
+
+            [Option("sttModel",
+                HelpText = "ElevenLabs STT (Scribe) model id for --listen. Default scribe_v2 (better, and required for --sttKeyterms). scribe_v1 also available",
+                Required = false, Default = "scribe_v2")]
+            public string SttModel { get; set; }
+
+            [Option("sttLanguage",
+                HelpText = "ElevenLabs STT language code (ISO-639-1/3, e.g. en) for --listen. Pinning it sharply improves accuracy on short, noisy radio calls. Empty = auto-detect",
+                Required = false, Default = "en")]
+            public string SttLanguage { get; set; }
+
+            [Option("sttTagAudioEvents",
+                HelpText = "Let Scribe tag non-speech sounds like (clicks)/(static) in transcripts. Off by default - on an AM net that is just keying noise",
+                Required = false, Default = false)]
+            public bool SttTagAudioEvents { get; set; }
+
+            [Option("sttKeyterms",
+                HelpText = "Path to a newline-delimited keyterm lexicon (aviation phraseology, airfield/waypoint names) to bias --listen STT. Requires a scribe_v2 --sttModel. Empty = none",
+                Required = false, Default = "")]
+            public string SttKeyterms { get; set; }
+
+            [Option("sttRosterKeyterms",
+                HelpText = "Also bias --listen STT toward the callsigns/names of currently connected clients (from the roster). --sttRosterKeyterms=false disables. Requires a scribe_v2 --sttModel",
+                Required = false, Default = true)]
+            public bool SttRosterKeyterms { get; set; }
+
+            [Option("sttRawPcm",
+                HelpText = "Send --listen audio to Scribe as raw pcm_s16le_16 (no WAV header) - lower latency. --sttRawPcm=false uploads a WAV instead",
+                Required = false, Default = true)]
+            public bool SttRawPcm { get; set; }
+
             [Option('L', "latitude",
                 HelpText = "Latitude of transmission",
                 Required = false, Default = 0.0)]

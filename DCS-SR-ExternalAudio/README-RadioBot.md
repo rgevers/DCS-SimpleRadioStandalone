@@ -99,6 +99,43 @@ caller can give each persona its own voice and rate.
 Replies are transmitted one at a time (never talking over ourselves), while listening
 continues concurrently.
 
+## Tuning STT/TTS quality for radio
+
+Both directions default to settings suited to an aviation radio net; every one is
+overridable. The defaults below are what you get with no extra flags.
+
+### Speech-to-text (Scribe, `--listen`)
+
+| Flag | Default | Why |
+|------|---------|-----|
+| `--sttModel` | `scribe_v2` | Current Scribe model; **required** for keyterm prompting. `scribe_v1` still selectable. |
+| `--sttLanguage` | `en` | Pins the language. Auto-detect slips badly on short, clipped, noisy radio calls; pinning is the single biggest accuracy win. Empty re-enables auto-detect. |
+| `--sttTagAudioEvents` | `false` | Scribe otherwise injects `(clicks)`/`(radio static)` for keying and squelch noise straight into the transcript. |
+| `--sttKeyterms` | *(none)* | Path to a newline-delimited lexicon (aviation phraseology, airfield/waypoint names) biasing recognition. `#` comments and blank lines ignored. Needs a `scribe_v2` model. |
+| `--sttRosterKeyterms` | `true` | Also biases toward the callsigns/names of currently connected clients, so live callsigns transcribe correctly. `--sttRosterKeyterms=false` to disable. |
+| `--sttRawPcm` | `true` | Sends the transmission as raw `pcm_s16le_16` (no WAV header) — the documented lower-latency path, and exactly what the listener already holds. |
+
+Keyterms carry a 20% STT surcharge and, above 100 terms per request, a 20 s minimum
+billable duration — so the bot de-duplicates and caps the combined lexicon + live-callsign
+list at 100. A keyterm request that errors is retried once **without** keyterms, so a
+keyterm/model mismatch can never black out transcription.
+
+### Text-to-speech
+
+| Flag | Default | Why |
+|------|---------|-----|
+| `--elevenLabsModel` | `eleven_flash_v2_5` | Low-latency; supports `--ttsLanguage`. `multilingual_v2` does **not**. |
+| `--ttsLanguage` | *(empty)* | ISO-639-1 (e.g. `en`) to force pronunciation/normalisation language. For an ATC deployment set `en`. |
+| `--ttsNormalization` | `auto` | Set `off` for ATC so spoken-form numbers (`two seven`, `niner`) pass through verbatim instead of becoming cardinals (`twenty-seven`). Relies on the caller emitting radio phraseology. |
+| `--ttsStability` | `0.5` | Raise (≈`0.6`) for a steadier, more consistent controller voice. |
+| `--ttsSimilarityBoost` | `0.75` | ElevenLabs `similarity_boost`. |
+| `--ttsStyle` | `0.0` | Keep `0` for flat radio delivery and lower latency. |
+| `--ttsSpeakerBoost` | `true` | `--ttsSpeakerBoost=false` trims a little latency. |
+| `--pronunciationDictionaryId` (`…VersionId`) | *(none)* | An uploaded ElevenLabs pronunciation dictionary applied to every reply — fixes map place-names, aircraft types and phonetics. |
+
+These TTS flags apply to one-shot TTS too; their defaults match the ElevenLabs API
+defaults, so existing one-shot behaviour is unchanged unless you set them.
+
 ## Recording consent
 
 Transcription is treated exactly like recording, because it is one. The bot honours the
@@ -148,8 +185,9 @@ invasiveness:
 
 ## Known prototype limitations
 
-- ElevenLabs model IDs (`eleven_flash_v2_5`, `scribe_v1`) and endpoints are current as of
-  mid-2026 and hard-coded; a config knob would come with any real PR.
+- ElevenLabs model IDs default to `eleven_flash_v2_5` (TTS) and `scribe_v2` (STT), current
+  as of mid-2026, and are now overridable via `--elevenLabsModel` / `--sttModel`; endpoints
+  remain hard-coded.
 - Simultaneous transmissions from two players on the same frequency are transcribed as
   separate streams (keyed by sending client), not mixed — arguably a feature.
 - Retransmitted/relayed packets are attributed to the original client; encryption is

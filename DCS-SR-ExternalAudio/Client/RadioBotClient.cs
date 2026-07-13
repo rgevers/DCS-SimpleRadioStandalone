@@ -57,6 +57,14 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
 
     private readonly ElevenLabsAPI elevenLabs;
 
+    //keyterm prompting is capped at 1000 terms, and >100 terms bumps every
+    //request to a 20s minimum billable duration - stay under that so a busy
+    //server full of connected callsigns never quietly inflates the bill
+    private const int MAX_KEYTERMS = 100;
+
+    //aviation phraseology / place-names loaded once from --sttKeyterms
+    private readonly List<string> staticKeyterms = new();
+
     private readonly string sttOutFile;
     private readonly string rosterOutFile;
     private readonly string ttsInDir;
@@ -129,6 +137,8 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
         Directory.CreateDirectory(sttOutDir);
         Directory.CreateDirectory(ttsInDir);
         Directory.CreateDirectory(ttsProcessedDir);
+
+        LoadKeyterms();
 
         EventBus.Instance.SubscribeOnUIThread(this);
     }
@@ -412,12 +422,97 @@ public class RadioBotClient : IHandle<TCPClientStatusMessage>
         }
     }
 
+    /// <summary>
+    ///     Load the static keyterm lexicon (aviation phraseology, airfield and
+    ///     waypoint names) once at startup. One term per line; blank lines and
+    ///     lines starting with '#' are ignored. Failures are non-fatal - STT just
+    ///     runs without the static bias.
+    /// </summary>
+    private void LoadKeyterms()
+    {
+        if (string.IsNullOrWhiteSpace(opts.SttKeyterms)) return;
+
+        try
+        {
+            foreach (var raw in File.ReadAllLines(opts.SttKeyterms))
+            {
+                var term = raw.Trim();
+                if (term.Length == 0 || term.StartsWith("#")) continue;
+                staticKeyterms.Add(term);
+            }
+
+            Logger.Info($"Loaded {staticKeyterms.Count} STT keyterms from {opts.SttKeyterms}");
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, $"Could not read STT keyterms file {opts.SttKeyterms} - continuing without it");
+        }
+    }
+
+    /// <summary>
+    ///     The keyterm list for a transcription: the static lexicon plus the names
+    ///     of currently connected clients (so live callsigns bias recognition),
+    ///     de-duplicated and capped at <see cref="MAX_KEYTERMS"/>. Empty when the
+    ///     model does not support keyterms.
+    /// </summary>
+    private List<string> BuildKeyterms()
+    {
+        var terms = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void Add(string t)
+        {
+            if (string.IsNullOrWhiteSpace(t) || terms.Count >= MAX_KEYTERMS) return;
+            t = t.Trim();
+            //keyterms allow at most 5 words / 50 chars - skip anything longer
+            if (t.Length > 50 || t.Split(' ').Length > 5) return;
+            if (seen.Add(t)) terms.Add(t);
+        }
+
+        foreach (var t in staticKeyterms) Add(t);
+
+        if (opts.SttRosterKeyterms)
+            foreach (var client in ConnectedClientsSingleton.Instance.Values)
+            {
+                if (client == null || client.ClientGuid == Guid) continue;
+                Add(client.Name);
+            }
+
+        return terms;
+    }
+
     private async Task TranscribeAsync(InboundTransmission tx, byte[] pcmBytes, TimeSpan duration)
     {
         try
         {
-            var wav = ElevenLabsAPI.PcmToWav(pcmBytes, pcmBytes.Length, AudioGenerator.INPUT_SAMPLE_RATE);
-            var text = await elevenLabs.SpeechToTextAsync(wav);
+            var sttOpts = new SttOptions
+            {
+                ModelId = opts.SttModel,
+                LanguageCode = opts.SttLanguage,
+                TagAudioEvents = opts.SttTagAudioEvents,
+                RawPcm16k = opts.SttRawPcm
+            };
+
+            //raw 16-bit/16 kHz/mono PCM goes up as-is; otherwise wrap it in a WAV header
+            var audio = sttOpts.RawPcm16k
+                ? pcmBytes
+                : ElevenLabsAPI.PcmToWav(pcmBytes, pcmBytes.Length, AudioGenerator.INPUT_SAMPLE_RATE);
+
+            if (sttOpts.SupportsKeyterms)
+                sttOpts.Keyterms = BuildKeyterms();
+
+            string text;
+            try
+            {
+                text = await elevenLabs.SpeechToTextAsync(audio, sttOpts);
+            }
+            catch (Exception ex) when (sttOpts.Keyterms is { Count: > 0 })
+            {
+                //never let a keyterm problem black out transcription - retry clean once
+                Logger.Warn(ex, "STT with keyterms failed - retrying without them");
+                sttOpts.Keyterms = null;
+                text = await elevenLabs.SpeechToTextAsync(audio, sttOpts);
+            }
 
             if (string.IsNullOrWhiteSpace(text)) return;
 
